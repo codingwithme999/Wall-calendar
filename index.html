@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>بلوك النتيجة</title>
+<meta name="claude:search" content="نتيجة ورق تسحب منها ورقة كل يوم بالتاريخ الهجري والساعة، مع قوائم مهام بعدد مرات، بالعربي والإنجليزي وبألوان تختارها. A tear-off calendar with clock and task lists.">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);--main:#7d2530;--deep:color-mix(in srgb,var(--main) 65%,#000);--paper:#fbf6ec;--bg:color-mix(in srgb,var(--main) 10%,#f4ede1);--ink:var(--deep);--gold:#c9a86a}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:color-mix(in srgb,var(--main) 22%,#140d0e);--ink:#efe2cc}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cormorant Garamond',Amiri,serif;font-size:1.15rem;line-height:1.5;text-align:center;padding:16px}
+main{max-width:340px;margin:auto}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:1px solid currentColor;border-radius:6px;padding:2px 12px}
+button.main{background:var(--deep);color:#fff;border-color:var(--gold)}
+button:disabled{opacity:.4;cursor:default}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px}
+.colors{display:flex;gap:6px;align-items:center}
+.colors button{width:22px;height:22px;padding:0;border-radius:50%;border:2px solid var(--gold)}
+.colors input{width:28px;height:28px;padding:0;border:0;background:none}
+.card{margin:0 0 16px;padding:8px 14px 12px;background:var(--paper);color:var(--deep);border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:3px;border-radius:4px;text-align:start}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h2{margin:0;font-size:1.3rem;overflow-wrap:anywhere}
+.row{display:flex;gap:6px}
+.row input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--gold);background:none}
+.row input[type=number]{flex:0 0 52px;text-align:center}
+ul{list-style:none;margin:6px 0 0;padding:0}
+li{display:flex;align-items:center;gap:8px;border-bottom:1px dashed var(--gold);padding:3px 0}
+li span{flex:1;overflow-wrap:anywhere}
+li.done span{text-decoration:line-through;opacity:.55}
+.count{min-width:52px;padding:0 6px;direction:ltr}
+.x{border:0;padding:0 6px}
+.block{padding:22px 14px 26px;margin-top:8px;border-radius:8px;background:repeating-linear-gradient(90deg,var(--deep) 0 9px,var(--main) 9px 12px,var(--gold) 12px 13px,var(--deep) 13px 18px)}
+.stack{position:relative;height:370px}
+.page{position:absolute;inset:0;background:var(--paper);color:var(--deep);padding:12px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none;user-select:none;cursor:grab;border-top:8px dotted var(--gold)}
+.page.gone{transition:transform .65s ease-in,opacity .65s;transform:translate(-60px,520px) rotate(-22deg)!important;opacity:0}
+.meta{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:1rem}
+.num{font-size:8rem;line-height:1.2;color:var(--main);font-weight:700}
+.big{font-size:1.6rem;font-weight:700}
+@media (prefers-reduced-motion:reduce){.page.gone{transition:none}}
+.times{flex:0 0 56px;font-size:.75rem;text-align:center}.times input{width:52px}
+progress{width:100%;accent-color:var(--main)}
+.card p{margin:6px 0}.aya{font-family:Amiri,serif;font-size:1.35rem;text-align:center}
+select{font:inherit;color:inherit;background:var(--paper);max-width:100%}
+@media (min-width:760px){main{max-width:710px}.cols{display:grid;grid-template-columns:340px 340px;gap:30px;align-items:start}}
+</style>
+</head>
+<body>
+<main>
+<div class="bar"><div class="colors" id="colors"><input type="color" id="pick" value="#7d2530"></div><button id="lang"></button><button id="plus" class="main">+</button></div>
+<form id="newList" class="card" hidden><div class="row"><input id="listName" maxlength="30" required><button class="main" id="make"></button></div></form>
+<div id="lists"></div>
+<div class="block"><div class="stack" id="stack"></div></div>
+<p id="msg" aria-live="polite"></p>
+<button id="tear" class="main"></button> <button id="again"></button>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const el=(tag,props)=>Object.assign(document.createElement(tag),props||{});
+const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const T={
+ar:{other:'English',day:'مهام اليوم',task:'اكتبي مهمة',times:'عدد المرات',add:'ضيفي',del:'امسحي',name:'اسم القايمة الجديدة',make:'اعملي',plus:'قايمة جديدة',sure:'تمسحي القايمة دي؟',tear:'اقطعي الورقة',again:'رجّعي ورقة امبارح',isToday:'دي ورقة النهارده. تعالي بكرة اقطعيها ♥',pull:'اسحبي الورقة لتحت أو دوسي على الزرار',color:'لون',notes:['صباح الخير، يومك جميل','ابدئي بحاجة صغيرة وكمّليها','اشربي مية كفاية النهارده','كلّمي حد بتحبيه','خدي لنفسك ربع ساعة رواقة','رتّبي ركن صغير','اكتبي حاجة حلوة حصلت']},
+en:{other:'عربي',day:"Today's tasks",task:'Write a task',times:'Times',add:'Add',del:'Delete',name:'New list name',make:'Create',plus:'New list',sure:'Delete this list?',tear:'Tear off the page',again:"Bring back yesterday",isToday:"This is today's page. Tear it off tomorrow ♥",pull:'Pull the page down or press the button',color:'Color',notes:['Good morning, have a lovely day','Start small and finish it','Drink enough water today','Call someone you love','Take fifteen quiet minutes','Tidy one little corner','Write down one good thing']}};
+let lang=get('natiga-lang')==='en'?'en':'ar';
+const noon=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const today=()=>noon(new Date());
+const LC={ar:'ar-EG',en:'en-GB',fr:'fr-FR',tr:'tr-TR',es:'es-ES',de:'de-DE'};
+const f=(d,o,cal)=>new Intl.DateTimeFormat(LC[lang]+(cal?'-u-ca-'+cal:''),o).format(d);
+const time=()=>new Date().toLocaleTimeString(LC[lang],{hour:'numeric',minute:'2-digit'});
+
+let top_=get('natiga');top_=top_?noon(new Date(+top_)):null;
+if(!top_||isNaN(top_)||top_>today())top_=add(today(),-1);
+let busy=false;
+
+let lists=get('natiga-lists');
+const old=get('natiga-tasks')||{};
+if(!Array.isArray(lists))lists=[{daily:true,date:today().toDateString(),items:(old[today().toDateString()]||[]).map(t=>({text:t.text,n:1,c:t.done?1:0}))}];
+const keep=()=>set('natiga-lists',lists);
+let shown;
+function drawLists(){
+const t=T[lang];shown=today().toDateString();
+lists.forEach(l=>{if(l.daily&&l.date!==shown){l.date=shown;l.left=(l.left||[]).concat(l.items.filter(i=>i.c<i.n));l.items=[]}});
+$('lists').innerHTML='';
+lists.forEach((l,li_)=>{
+const card=el('section',{className:'card'}),head=el('div',{className:'head'});
+head.append(el('h2',{textContent:l.daily?t.day:l.name}));
+if(!l.daily){
+const x=el('button',{className:'x',textContent:'✕',type:'button'});x.setAttribute('aria-label',t.del);
+x.onclick=()=>{if(x.textContent==='✕'){x.textContent=t.sure;return}lists.splice(li_,1);keep();drawLists()};
+head.append(x)}
+const form=el('form',{className:'row'}),input=el('input',{placeholder:t.task,required:true}),num=el('input',{type:'number',min:1,max:99,value:1,title:t.times});
+input.setAttribute('aria-label',t.task);num.setAttribute('aria-label',t.times);
+const lb=el('label',{className:'times',textContent:t.times});lb.append(num);form.append(input,lb,el('button',{className:'main',textContent:t.add}));
+form.onsubmit=e=>{e.preventDefault();const v=input.value.trim();if(!v)return;l.items.push({text:v,n:Math.min(99,Math.max(1,parseInt(num.value)||1)),c:0});keep();drawLists()};
+const ul=el('ul');
+l.items.forEach((it,i)=>{
+const row=el('li',{className:it.c>=it.n?'done':''});
+const count=el('button',{className:'count'+(it.c>=it.n?' main':''),textContent:it.c>=it.n?'✓ '+it.n:it.c+' / '+it.n});
+count.setAttribute('aria-label',it.text);
+count.onclick=()=>{it.c=it.c>=it.n?0:it.c+1;keep();drawLists()};
+const x=el('button',{className:'x',textContent:'✕'});x.setAttribute('aria-label',t.del);
+x.onclick=()=>{l.items.splice(i,1);keep();drawLists()};
+row.append(count,el('span',{textContent:it.text}),x);ul.append(row)});
+card.append(head,form,ul);$('lists').append(card)});
+keep()}
+
+function page(d){
+const p=el('div',{className:'page'}),full={day:'numeric',month:'long',year:'numeric'};
+p.innerHTML=`<div class="meta"><span>${f(d,full,'islamic-umalqura')}</span><span class="clock">${time()}</span></div>
+<div class="big">${f(d,{month:'long'})} ${f(d,{year:'numeric'})}</div>
+<div class="num">${f(d,{day:'numeric'})}</div>
+<div class="big">${f(d,{weekday:'long'})}</div>
+<div><b>${T[lang].notes[d.getDay()]}</b></div>`;
+return p}
+function render(){
+const t=T[lang],isToday=top_>=today(),p=page(top_);
+$('stack').innerHTML='';$('stack').append(page(add(top_,1)),p);
+$('msg').textContent=top_.getTime()===today().getTime()?t.isToday:t.pull;
+let y=null,dy=0;
+p.onpointerdown=e=>{y=e.clientY;dy=0;p.setPointerCapture(e.pointerId)};
+p.onpointermove=e=>{if(y===null)return;dy=Math.max(0,e.clientY-y);p.style.transform=`translateY(${dy}px) rotate(${-dy/25}deg)`};
+p.onpointerup=p.onpointercancel=e=>{if(y===null)return;const tap=Math.abs(e.clientY-y)<6;y=null;if(e.type==='pointerup'&&(tap||dy>80))tear();else p.style.transform=''}}
+function tear(){
+if(busy)return;busy=true;
+$('stack').lastChild.classList.add('gone');
+setTimeout(()=>{top_=add(top_,1);set('natiga',top_.getTime());busy=false;render()},650)}
+
+function words(){
+const t=T[lang];
+document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+$('lang').textContent=t.other;$('tear').textContent=t.tear;$('again').textContent=t.again;
+$('listName').placeholder=t.name;$('make').textContent=t.make;
+$('plus').setAttribute('aria-label',t.plus);$('plus').title=t.plus;$('pick').setAttribute('aria-label',t.color);
+drawLists();render()}
+function color(c){document.documentElement.style.setProperty('--main',c);$('pick').value=c;set('natiga-color',c)}
+['#7d2530','#2f4a6b','#3f5d45','#6a4c7d','#a85673'].forEach(c=>{const b=el('button',{type:'button'});b.style.background=c;b.setAttribute('aria-label',c);b.onclick=()=>color(c);$('colors').prepend(b)});
+$('pick').oninput=e=>color(e.target.value);
+$('lang').onclick=()=>{lang=lang==='ar'?'en':'ar';set('natiga-lang',lang);words()};
+$('plus').onclick=()=>{$('newList').hidden=!$('newList').hidden;if(!$('newList').hidden)$('listName').focus()};
+$('newList').onsubmit=e=>{e.preventDefault();const v=$('listName').value.trim();if(!v)return;lists.push({name:v,items:[]});$('listName').value='';$('newList').hidden=true;keep();drawLists()};
+$('tear').onclick=tear;
+$('again').onclick=()=>{if(busy)return;top_=today();set('natiga',top_.getTime());render()};
+setInterval(()=>{document.querySelectorAll('.clock').forEach(c=>c.textContent=time());if(shown!==today().toDateString()&&!busy){drawLists();render()}},1000);
+color(get('natiga-color')||'#7d2530');words();
+</script>
+<script>
+const X={},L=(a,b)=>lang==='ar'?a:((X[lang]||{})[b]||b),key=()=>today().toDateString();
+const S=get('natiga-more')||{};
+for(const k of ['water','zikr','diary','hist'])S[k]=S[k]||{};
+const sv=()=>set('natiga-more',S);
+// theme, verse, source, hadith, source, wisdom, action; then English
+const D=[
+['الصبر','إِنَّ مَعَ الْعُسْرِ يُسْرًا','الشرح ٦','وما أُعطي أحدٌ عطاءً خيرًا وأوسع من الصبر','متفق عليه','اللي بيتأخر مش معناه إنه ضاع','اختاري حاجة صعبة واشتغلي فيها ربع ساعة','Patience','With hardship comes ease.','No one is given a better, wider gift than patience.','Late does not mean lost','Give one hard thing fifteen minutes'],
+['الشكر','لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ','إبراهيم ٧','لا يشكر الله من لا يشكر الناس','أبو داود','اللي بتشكري عليه بتشوفيه أوضح','اشكري حد ساعدك','Gratitude','If you are grateful, I will give you more.','Whoever does not thank people does not thank God.','What you give thanks for, you notice','Thank someone who helped you'],
+['الذكر','أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ','الرعد ٢٨','كلمتان خفيفتان على اللسان، ثقيلتان في الميزان: سبحان الله وبحمده، سبحان الله العظيم','متفق عليه','الهدوء بيبدأ من جوه','اقعدي خمس دقايق ذكر من غير موبايل','Remembrance','Hearts find rest in remembering God.','Two phrases are light to say and heavy in the scale: praising and glorifying God.','Calm starts inside','Five quiet minutes without your phone'],
+['الكلمة الطيبة','وَقُولُوا لِلنَّاسِ حُسْنًا','البقرة ٨٣','الكلمة الطيبة صدقة','متفق عليه','كلمة صغيرة ممكن تغير يوم حد','قولي كلمة حلوة لحد من البيت','Kind words','Speak kindly to people.','A good word is charity.','A small word can change a day','Say something kind at home'],
+['الاستمرار','فَإِذَا فَرَغْتَ فَانصَبْ','الشرح ٧','أحب الأعمال إلى الله أدومها وإن قل','متفق عليه','شوية كل يوم أحسن من كتير مرة واحدة','كمّلي حاجة صغيرة مأجلاها','Consistency','When you finish one task, strive on.','The deeds God loves most are the steady ones, even if small.','A little daily beats a lot once','Finish one small postponed thing'],
+['العلم','وَقُل رَّبِّ زِدْنِي عِلْمًا','طه ١١٤','من سلك طريقًا يلتمس فيه علمًا سهل الله له به طريقًا إلى الجنة','مسلم','كل سؤال باب','اتعلمي معلومة جديدة واكتبيها','Learning','My Lord, increase me in knowledge.','Whoever takes a path seeking knowledge, God eases for them a path to Paradise.','Every question is a door','Learn one new thing and note it'],
+['التوكل','وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ','الطلاق ٣','احرص على ما ينفعك واستعن بالله ولا تعجز','مسلم','اعملي اللي عليكي وسيبي الباقي على ربنا','خدي أول خطوة في حاجة قلقاكي','Trust in God','Whoever relies on God, He is enough for them.','Seek what benefits you, ask God for help, and do not give up.','Do your part and leave the rest to God','Take one first step on a worry']];
+T.ar.notes=D.map(d=>d[0]);T.en.notes=D.map(d=>d[7]);
+const Z=[['آية الكرسي','Ayat al-Kursi',1],['الإخلاص والفلق والناس','The last three surahs',3],['سيد الاستغفار','Sayyid al-Istighfar',1],['بسم الله الذي لا يضر مع اسمه شيء في الأرض ولا في السماء وهو السميع العليم','Bismillahi alladhi la yadurru',3],['سبحان الله وبحمده','SubhanAllahi wa bihamdih',100]];
+const C=[['القاهرة','Cairo',30.04,31.24],['الإسكندرية','Alexandria',31.2,29.92],['المنصورة','Mansoura',31.04,31.38],['أسيوط','Assiut',27.18,31.18],['أسوان','Aswan',24.09,32.9]];
+function times(day){
+const R=Math.PI/180,c=C[S.city||0],n=Date.UTC(day.getFullYear(),day.getMonth(),day.getDate(),12)/864e5-10957.5;
+const g=(357.529+.98560028*n)*R,q=280.459+.98564736*n,l=(q+1.915*Math.sin(g)+.02*Math.sin(2*g))*R,e=(23.439-36e-8*n)*R;
+const dec=Math.asin(Math.sin(e)*Math.sin(l)),ra=Math.atan2(Math.cos(e)*Math.sin(l),Math.cos(l))/R;
+const eq=((((q-ra)%360)+540)%360-180)/15,mid=12-eq-c[3]/15,lat=c[2]*R;
+const h=a=>Math.acos((Math.sin(a)-Math.sin(lat)*Math.sin(dec))/(Math.cos(lat)*Math.cos(dec)))/R/15;
+const asr=Math.atan(1/(1+Math.tan(Math.abs(lat-dec))));
+return [mid-h(-19.5*R),mid,mid+h(asr),mid+h(-.833*R),mid+h(-17.5*R)].map(x=>new Date(Date.UTC(day.getFullYear(),day.getMonth(),day.getDate())+x*36e5))}
+function prayer(){
+const names=L(['الفجر','الظهر','العصر','المغرب','العشاء'],['Fajr','Dhuhr','Asr','Maghrib','Isha']),now=new Date();
+const all=[today(),add(today(),1)].flatMap(d=>times(d).map((t,i)=>[t,names[i]]));
+const [t,n]=all.find(x=>x[0]>now),m=Math.ceil((t-now)/6e4);
+$('pray').textContent=`${n} ${t.toLocaleTimeString(L('ar-EG','en-US'),{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'})}، ${L('فاضل','in')} ${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`}
+function until(month){const F=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura',{month:'numeric',day:'numeric'});for(let i=0;i<400;i++){const p=F.formatToParts(add(today(),i));if(p.find(x=>x.type==='month').value==month&&p.find(x=>x.type==='day').value==='1')return i}}
+const main=document.querySelector('main'),cols=el('div',{className:'cols'}),cal=el('div'),side=el('div'),more=el('div');
+cal.append(document.querySelector('.block'),$('msg'),$('tear'),document.createTextNode(' '),$('again'),el('p'));
+side.append($('lists'),more);cols.append(cal,side);main.append(cols);
+function card(title,parent){const c=el('section',{className:'card'});c.append(el('h2',{textContent:title}));(parent||more).append(c);return c}
+const p=(c,text,cls)=>c.append(el('p',{textContent:text,className:cls||''}));
+function btn(c,text,fn,main_){const b=el('button',{textContent:text,type:'button',className:main_?'main':''});b.onclick=fn;c.append(b,' ')}
+function drawMore(){
+more.innerHTML='';const k=key(),d=D[today().getDay()],en=lang==='en';
+let c=card(L('موضوع النهارده: '+d[0],"Today's theme: "+d[7]));
+p(c,'﴿'+d[1]+'﴾','aya');p(c,d[2]);if(en)p(c,'Meaning: '+d[8]);
+p(c,L('حديث: «'+d[3]+'» ('+d[4]+')','Hadith (meaning): '+d[9]));
+p(c,L('حكمة: ','Wisdom: ')+d[en?10:5]);p(c,L('نصيحة: ','Try this: ')+d[en?11:6]);
+btn(c,L('ضيفيها لمهام اليوم','Add to my tasks'),()=>{const l=lists.find(x=>x.daily),v=d[en?11:6];if(!l.items.some(i=>i.text===v))l.items.push({text:v,n:1,c:0});keep();drawLists()},true);
+const pm=new Date().getHours()>=15,zk=k+(pm?'pm':'am'),z=S.zikr[zk]=S.zikr[zk]||[];
+c=card(pm?L('أذكار المساء','Evening adhkar'):L('أذكار الصباح','Morning adhkar'));
+Z.forEach((x,i)=>{const done=(z[i]||0)>=x[2],row=el('p');btn(row,done?'✓':(z[i]||0)+' / '+x[2],()=>{z[i]=done?0:(z[i]||0)+1;sv();drawMore()},done);row.append(x[en?1:0]);c.append(row)});
+c=card(L('ورد القرآن','Quran reading'));const pg=S.page||1,per=S.per||2,read=S.read===k;
+p(c,read?L('خلصتي ورد النهارده ✓','Done for today ✓'):L(`من صفحة ${pg} لصفحة ${Math.min(604,pg+per-1)}`,`Pages ${pg} to ${Math.min(604,pg+per-1)}`));
+if(!read)btn(c,L('قريت الورد','I read it'),()=>{S.read=k;S.page=pg+per>604?1:pg+per;sv();drawMore()},true);
+btn(c,L('صفحات اليوم: ','Pages a day: ')+per,()=>{S.per=per%10+1;sv();drawMore()});
+const w=S.water[k]||0;c=card(L('المية','Water')+' '+w+' / 8');
+for(let i=1;i<=8;i++)btn(c,i<=w?'●':'○',()=>{S.water[k]=w===i?i-1:i;sv();drawMore()});
+c=card(L('مواقيت الصلاة','Prayer times'));const sel=el('select');C.forEach((x,i)=>sel.append(el('option',{value:i,textContent:x[en?1:0]})));sel.value=S.city||0;sel.onchange=()=>{S.city=+sel.value;sv();prayer()};c.append(sel,el('p',{id:'pray'}));prayer();
+c=card(L('فاضل على','Counting down'));
+p(c,L(`رمضان: ${until(9)} يوم`,`Ramadan: ${until(9)} days`));p(c,L(`عيد الفطر: ${until(10)} يوم`,`Eid al-Fitr: ${until(10)} days`));
+if(S.event){const n=Math.round((noon(new Date(S.event.date+'T12:00'))-today())/864e5);if(n>=0)p(c,S.event.name+': '+n+L(' يوم',' days'))}
+const nm=el('input',{placeholder:L('مناسبتك','Your occasion')}),dt=el('input',{type:'date'});c.append(nm,dt,' ');
+btn(c,L('ضيفي','Add'),()=>{if(nm.value&&dt.value){S.event={name:nm.value,date:dt.value};sv();drawMore()}});
+c=card(L('أحلى حاجة حصلت النهارده','Best moment today'));const note=el('textarea',{value:S.diary[k]||'',rows:2});note.style.cssText='width:100%;font:inherit';note.oninput=()=>{S.diary[k]=note.value;sv()};c.append(note);
+const y=S.diary[add(today(),-1).toDateString()];if(y)p(c,L('امبارح: ','Yesterday: ')+y);sv()}
+const baseLists=drawLists;
+drawLists=()=>{baseLists();lists.forEach((l,i)=>{const c=$('lists').children[i],done=l.items.filter(x=>x.c>=x.n).length;
+c.append(el('progress',{max:l.items.length||1,value:done}));
+if(l.daily){S.hist[key()]={done,all:l.items.length};sv();if(l.left&&l.left.length){p(c,L('مهام ما خلصتش: ','Unfinished: ')+l.left.map(x=>x.text).join('، '));btn(c,L('انقليهم','Move to today'),()=>{l.items.push(...l.left);l.left=[];keep();drawLists()},true);btn(c,L('امسحيهم','Delete them'),()=>{l.left=[];keep();drawLists()})}}})};
+const baseTear=tear;
+$('tear').onclick=tear=()=>{if(busy)return;const h=S.hist[top_.toDateString()],memo=S.diary[top_.toDateString()];baseTear();if(h&&h.all)setTimeout(()=>{$('msg').textContent=L(`خلصتي ${h.done} من ${h.all} مهام، برافو ♥`,`You finished ${h.done} of ${h.all} tasks ♥`)+(memo?' '+memo:'')},700)};
+const baseWords=words;words=()=>{baseWords();drawMore();palTitle.textContent=L('كل الألوان','All colors')};
+const pal=card('',main),palTitle=pal.firstChild;
+const hex=(h,s,l)=>{const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
+const grid=el('div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:8px;margin-top:8px';pal.append(grid);
+[[.6,.3],[.55,.45],[.45,.58]].forEach(([s,l])=>{for(let h=0;h<360;h+=30)swatch(hex(h,s,l))});
+['#000000','#333333','#666666','#5c4033','#8b6f5a','#708090'].forEach(swatch);
+function swatch(c){const b=el('button',{type:'button'});b.style.cssText='height:34px;padding:0;border-radius:50%;background:'+c;b.setAttribute('aria-label',c);b.onclick=()=>color(c);grid.append(b)}
+['#7d2530','#2f4a6b','#3f5d45','#6a4c7d','#a85673'].forEach(swatch);
+grid.append($('pick'));$('pick').style.cssText='width:34px;height:34px';
+$('colors').remove();
+const bar=document.querySelector('.bar');bar.style.cssText='justify-content:center;margin-top:16px';
+main.insertBefore(bar,pal);main.insertBefore($('newList'),pal);
+let moreDay=key();setInterval(()=>{if(moreDay!==key()){moreDay=key();drawMore()}else prayer()},30000);
+words();
+</script>
+<script>
+const more_={
+fr:['Tâches du jour','Écrire une tâche','Fois','Ajouter','Supprimer','Nom de la liste','Créer','Nouvelle liste','Supprimer la liste ?','Arracher la page',"Page d'aujourd'hui","La page d'aujourd'hui ♥ Touchez pour l'arracher",'Touchez ou tirez la page','Couleur',['Prières','Adhkar du matin','Adhkar du soir','Lecture du Coran','Eau','Alarmes','Toutes les couleurs']],
+tr:['Bugünün görevleri','Görev yaz','Kez','Ekle','Sil','Liste adı','Oluştur','Yeni liste','Liste silinsin mi?','Yaprağı kopar','Bugünün yaprağı','Bugünün yaprağı ♥ Koparmak için dokun','Yaprağa dokun veya çek','Renk',['Namaz vakitleri','Sabah zikirleri','Akşam zikirleri',"Kur'an okuma",'Su','Alarmlar','Tüm renkler']],
+es:['Tareas de hoy','Escribe una tarea','Veces','Añadir','Borrar','Nombre de la lista','Crear','Nueva lista','¿Borrar la lista?','Arrancar la hoja','Hoja de hoy','La hoja de hoy ♥ Tócala para arrancarla','Toca o tira de la hoja','Color',['Horas de oración','Adhkar de la mañana','Adhkar de la tarde','Lectura del Corán','Agua','Alarmas','Todos los colores']],
+de:['Aufgaben heute','Aufgabe schreiben','Mal','Hinzufügen','Löschen','Listenname','Erstellen','Neue Liste','Liste löschen?','Blatt abreißen','Heutiges Blatt','Das heutige Blatt ♥ Zum Abreißen antippen','Blatt antippen oder ziehen','Farbe',['Gebetszeiten','Morgen-Adhkar','Abend-Adhkar','Koranlesen','Wasser','Wecker','Alle Farben']]};
+const keys=['day','task','times','add','del','name','make','plus','sure','tear','again','isToday','pull','color'];
+const en_=['Prayer times','Morning adhkar','Evening adhkar','Quran reading','Water','Alarms','All colors'];
+for(const k in more_){T[k]={other:'',notes:T.en.notes};keys.forEach((n,i)=>T[k][n]=more_[k][i]);X[k]={};en_.forEach((e,i)=>X[k][e]=more_[k][14][i])}
+T.ar.again='رجّعي ورقة النهارده';T.en.again="Back to today";T.ar.isToday='دي ورقة النهارده ♥ دوسي عليها تقطعيها';T.en.isToday="Today's page ♥ Tap it to tear";
+const saved=get('natiga-lang');if(T[saved])lang=saved;
+$('lang').hidden=true;
+const ls=el('select');[['ar','العربية'],['en','English'],['fr','Français'],['tr','Türkçe'],['es','Español'],['de','Deutsch']].forEach(([v,n])=>ls.append(el('option',{value:v,textContent:n})));
+ls.value=lang;ls.onchange=()=>{lang=ls.value;set('natiga-lang',lang);words()};bar.append(ls);
+side.prepend($('plus'),$('newList'));$('plus').style.cssText='width:100%;margin-bottom:14px;font-size:1.6rem';
+
+const st=el('style',{textContent:'progress{color-scheme:light}input,textarea,select{color-scheme:light;color:var(--deep);background-color:var(--paper);border:1px solid var(--gold);border-radius:4px}.card,.page{color:var(--txt,var(--deep))}table{width:100%}td{padding:2px}#ring{position:fixed;inset:0;background:#000a;display:grid;place-content:center;z-index:20;padding:24px}'});document.head.append(st);
+const fc=card('Aa  ✎',main),fs=el('select'),ink=el('input',{type:'color',value:'#4a2026'});
+['Amiri','Cairo','Tajawal','Reem Kufi','Aref Ruqaa','Lateef','Marhey'].forEach(n=>fs.append(el('option',{textContent:n})));
+document.head.append(el('link',{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Cairo&family=Tajawal&family=Reem+Kufi&family=Aref+Ruqaa&family=Lateef&family=Marhey&display=swap'}));
+function look(){if(S.font){document.body.style.fontFamily=`'${S.font}',serif`;fs.value=S.font}if(S.ink){document.documentElement.style.setProperty('--txt',S.ink);ink.value=S.ink}else document.documentElement.style.removeProperty('--txt')}
+fs.onchange=()=>{S.font=fs.value;sv();look()};ink.oninput=()=>{S.ink=ink.value;sv();look()};
+fc.append(fs,' ',ink,' ');btn(fc,'↺',()=>{delete S.ink;sv();look()});look();
+
+let ac;const audio=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();return ac};
+function rip(){try{const a=audio(),n=a.sampleRate*.5,b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0);let g=1;for(let i=0;i<n;i++){if(i%180===0)g=Math.random()**2;d[i]=(Math.random()*2-1)*g*Math.sin(Math.PI*i/n)}const s=a.createBufferSource(),fl=a.createBiquadFilter();s.buffer=b;fl.type='highpass';fl.frequency.value=1500;s.connect(fl).connect(a.destination);s.start()}catch(e){}}
+function beep(){try{const a=audio();[0,.3,.6].forEach(w=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g).connect(a.destination);o.start(a.currentTime+w);o.stop(a.currentTime+w+.18)})}catch(e){}}
+const tear2=tear;$('tear').onclick=tear=()=>{if(!busy)rip();tear2()};
+document.addEventListener('pointerdown',()=>{try{audio()}catch(e){}},{once:true});
+
+S.alarms=S.alarms||[];S.bell=S.bell||{};
+const names=()=>L(['الفجر','الشروق','الظهر','العصر','المغرب','العشاء'],['Fajr','Sunrise','Dhuhr','Asr','Maghrib','Isha']);
+const six=()=>{const t=times(today());return [t[0],new Date(2*t[1]-t[3]),...t.slice(1)]};
+const more2=drawMore;
+drawMore=()=>{more2();const pc=$('pray').parentNode,tb=el('table');
+six().forEach((t,i)=>{const r=tb.insertRow();r.insertCell().textContent=names()[i];r.insertCell().textContent=t.toLocaleTimeString(LC[lang],{timeZone:'Africa/Cairo',hour:'numeric',minute:'2-digit'});const c=r.insertCell();if(i!==1)btn(c,S.bell[i]?'🔔':'🔕',()=>{S.bell[i]=!S.bell[i];sv();drawMore()})});pc.append(tb);
+const a=card(L('المنبه','Alarms')),at=el('input',{type:'time'}),am=el('input',{placeholder:L('رسالة (اختياري)','Message (optional)')});a.append(at,' ',am,' ');
+btn(a,L('ضيفي','Add'),()=>{if(at.value){S.alarms.push({t:at.value,msg:am.value.trim()});sv();try{Notification.requestPermission()}catch(e){}drawMore()}},true);
+S.alarms.forEach((x,i)=>{const r=el('p',{textContent:x.t+' '+x.msg+' '});btn(r,'✕',()=>{S.alarms.splice(i,1);sv();drawMore()});a.append(r)})};
+function ring(msg){if($('ring'))return;const o=el('div',{id:'ring'}),c=el('div',{className:'card'});c.append(el('h2',{textContent:'⏰ '+msg}));o.append(c);document.body.append(o);beep();const iv=setInterval(beep,2000),stop=()=>{clearInterval(iv);o.remove()};btn(c,L('إيقاف','Stop'),stop,true);setTimeout(stop,60000);try{new Notification('⏰ '+msg)}catch(e){}}
+const fired=new Set();
+setInterval(()=>{const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),id=key()+hm;
+S.alarms.forEach((x,i)=>{if(x.t===hm&&!fired.has(id+i)){fired.add(id+i);ring(x.msg)}});
+six().forEach((t,i)=>{const k=key()+'p'+i;if(S.bell[i]&&n>=t&&n-t<60000&&!fired.has(k)){fired.add(k);ring(names()[i])}})},5000);
+
+const cv=el('canvas',{width:180,height:180}),x=cv.getContext('2d');
+x.fillStyle='#7d2530';x.fillRect(0,0,180,180);x.fillStyle='#c9a86a';for(let i=8;i<180;i+=22)x.fillRect(i,0,4,180);x.fillStyle='#fbf6ec';x.fillRect(26,30,128,124);x.fillStyle='#7d2530';x.textAlign='center';x.font='bold 78px serif';x.fillText(new Date().getDate(),90,122);x.fillStyle='#c9a86a';for(let i=34;i<150;i+=14)x.fillRect(i,36,6,6);
+for(const rel of ['icon','apple-touch-icon'])document.head.append(el('link',{rel,href:cv.toDataURL()}));
+const dbar=el('div'),panel=el('section',{className:'card',hidden:true});dbar.style.cssText='display:flex;justify-content:center;gap:10px';
+const go=d=>{if(busy)return;top_=noon(d);panel.hidden=true;render()};
+let view=today();
+function drawCal(){
+const y=view.getFullYear(),m=view.getMonth();panel.innerHTML='';
+const ms=el('select'),ys=el('select'),g=el('div');
+for(let i=0;i<12;i++)ms.append(el('option',{value:i,textContent:f(new Date(y,i,1,12),{month:'long'})}));
+for(let i=1950;i<=2100;i++)ys.append(el('option',{value:i,textContent:i}));
+ms.value=m;ys.value=y;ms.onchange=ys.onchange=()=>{view=new Date(+ys.value,+ms.value,1,12);drawCal()};
+g.style.cssText='display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-top:8px;text-align:center';
+for(let i=0;i<7;i++)g.append(el('small',{textContent:f(new Date(2023,0,1+i,12),{weekday:'narrow'})}));
+for(let i=new Date(y,m,1).getDay();i>0;i--)g.append(el('span'));
+for(let d=1;d<=new Date(y,m+1,0).getDate();d++){const date=new Date(y,m,d,12),b=el('button',{type:'button',textContent:d,className:date.getTime()===top_.getTime()?'main':''});b.style.padding='0';b.onclick=()=>go(date);g.append(b)}
+panel.append(ms,' ',ys,g)}
+btn(dbar,'❮',()=>go(add(top_,-1)));btn(dbar,'📅',()=>{panel.hidden=!panel.hidden;if(!panel.hidden){view=top_;drawCal()}},true);btn(dbar,'❯',()=>go(add(top_,1)));
+dbar.style.direction='ltr';cal.prepend(dbar,panel);
+
+const SOUNDS={'جرس / Bell':['sine',[880,660,880]],'هادي / Soft':['sine',[523,659,784]],'عصفور / Bird':['triangle',[1800,2400,2000]],'رقمي / Digital':['square',[1000,1000,1000]]};
+beep=()=>{try{const a=audio(),[type,notes]=SOUNDS[S.sound]||Object.values(SOUNDS)[0];notes.forEach((hz,i)=>{const o=a.createOscillator(),g=a.createGain(),s=a.currentTime+i*.28;o.type=type;o.frequency.value=hz;g.gain.setValueAtTime(type==='square'?.06:.2,s);g.gain.exponentialRampToValueAtTime(.001,s+.26);o.connect(g).connect(a.destination);o.start(s);o.stop(s+.27)})}catch(e){}};
+const more3=drawMore;
+drawMore=()=>{more3();const s=el('select');Object.keys(SOUNDS).forEach(n=>s.append(el('option',{textContent:n})));if(SOUNDS[S.sound])s.value=S.sound;s.onchange=()=>{S.sound=s.value;sv();beep()};const c=more.lastChild;c.append(el('p',{textContent:'🔊 '}));c.lastChild.append(s,' ');btn(c.lastChild,'▶',()=>beep())};
+words();
+</script>
+</body>
+</html>
