@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>بلوك النتيجة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
 <meta name="claude:search" content="نتيجة ورق تسحب منها ورقة كل يوم بالتاريخ الهجري والساعة، مع قوائم مهام بعدد مرات، بالعربي والإنجليزي وبألوان تختارها. A tear-off calendar with clock and task lists.">
 <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -299,6 +301,14 @@ beep=()=>{try{const a=audio(),[type,notes]=SOUNDS[S.sound]||Object.values(SOUNDS
 const more3=drawMore;
 drawMore=()=>{more3();const s=el('select');Object.keys(SOUNDS).forEach(n=>s.append(el('option',{textContent:n})));if(SOUNDS[S.sound])s.value=S.sound;s.onchange=()=>{S.sound=s.value;sv();beep()};const c=more.lastChild;c.append(el('p',{textContent:'🔊 '}));c.lastChild.append(s,' ');btn(c.lastChild,'▶',()=>beep())};
 words();
+const wc=card('',main),wt=wc.firstChild,wb=el('div');wc.append(wb);wc.style.textAlign='center';main.prepend(wc);
+let pip=null;
+function fill(box){const n=new Date(),d=box.ownerDocument;box.textContent='';
+[[f(n,{weekday:'long'}),'1.5rem'],[f(n,{day:'numeric',month:'long',year:'numeric'}),'1rem'],[time(),'2.6rem'],['🕌 '+($('pray')?$('pray').textContent:''),'1.1rem']].forEach(([t,s])=>{const e=d.createElement('div');e.textContent=t;e.style.fontSize=s;box.append(e)})}
+function tick(){wt.textContent='';fill(wb);if(pip)fill(pip.document.body)}
+if('documentPictureInPicture' in window)btn(wc,'📌',async()=>{pip=await documentPictureInPicture.requestWindow({width:260,height:200});const s=pip.document.body.style;s.cssText='margin:0;padding:10px;text-align:center;font-family:serif;background:#fbf6ec';s.color=getComputedStyle(wc).color;pip.document.documentElement.dir=document.documentElement.dir;pip.onpagehide=()=>pip=null;tick()});
+tick();setInterval(tick,1000);
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
 </html>
