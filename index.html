@@ -37,7 +37,7 @@ li.done span{text-decoration:line-through;opacity:.55}
 .block{padding:22px 14px 26px;margin-top:8px;border-radius:8px;background:repeating-linear-gradient(90deg,var(--deep) 0 9px,var(--main) 9px 12px,var(--gold) 12px 13px,var(--deep) 13px 18px)}
 .stack{position:relative;height:370px}
 .page{position:absolute;inset:0;background:var(--paper);color:var(--deep);padding:12px;display:flex;flex-direction:column;justify-content:space-between;touch-action:none;user-select:none;cursor:grab;border-top:8px dotted var(--gold)}
-.page.gone{transition:transform .65s ease-in,opacity .65s;transform:translate(-60px,520px) rotate(-22deg)!important;opacity:0}
+.page.gone{transition:transform .65s ease-in,opacity .65s;opacity:0}.page.gone.r{transform:translate(115%,40px) rotate(16deg)!important}.page.gone.l{transform:translate(-115%,40px) rotate(-16deg)!important}body{overflow-x:hidden}
 .meta{display:flex;justify-content:space-between;gap:8px;font-weight:700;font-size:1rem}
 .num{font-size:8rem;line-height:1.2;color:var(--main);font-weight:700}
 .big{font-size:1.6rem;font-weight:700}
@@ -64,8 +64,8 @@ const el=(tag,props)=>Object.assign(document.createElement(tag),props||{});
 const get=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
 const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const T={
-ar:{other:'English',day:'مهام اليوم',task:'اكتبي مهمة',times:'عدد المرات',add:'ضيفي',del:'امسحي',name:'اسم القايمة الجديدة',make:'اعملي',plus:'قايمة جديدة',sure:'تمسحي القايمة دي؟',tear:'اقطعي الورقة',again:'رجّعي ورقة امبارح',isToday:'دي ورقة النهارده. تعالي بكرة اقطعيها ♥',pull:'اسحبي الورقة لتحت أو دوسي على الزرار',color:'لون',notes:['صباح الخير، يومك جميل','ابدئي بحاجة صغيرة وكمّليها','اشربي مية كفاية النهارده','كلّمي حد بتحبيه','خدي لنفسك ربع ساعة رواقة','رتّبي ركن صغير','اكتبي حاجة حلوة حصلت']},
-en:{other:'عربي',day:"Today's tasks",task:'Write a task',times:'Times',add:'Add',del:'Delete',name:'New list name',make:'Create',plus:'New list',sure:'Delete this list?',tear:'Tear off the page',again:"Bring back yesterday",isToday:"This is today's page. Tear it off tomorrow ♥",pull:'Pull the page down or press the button',color:'Color',notes:['Good morning, have a lovely day','Start small and finish it','Drink enough water today','Call someone you love','Take fifteen quiet minutes','Tidy one little corner','Write down one good thing']}};
+ar:{other:'English',day:'مهام اليوم',task:'اكتبي مهمة',times:'عدد المرات',add:'ضيفي',del:'امسحي',name:'اسم القايمة الجديدة',make:'اعملي',plus:'قايمة جديدة',sure:'تمسحي القايمة دي؟',tear:'اقطعي الورقة',again:'رجّعي ورقة امبارح',isToday:'دي ورقة النهارده. تعالي بكرة اقطعيها ♥',pull:'اسحبي الورقة من الجنب أو دوسي عليها',color:'لون',notes:['صباح الخير، يومك جميل','ابدئي بحاجة صغيرة وكمّليها','اشربي مية كفاية النهارده','كلّمي حد بتحبيه','خدي لنفسك ربع ساعة رواقة','رتّبي ركن صغير','اكتبي حاجة حلوة حصلت']},
+en:{other:'عربي',day:"Today's tasks",task:'Write a task',times:'Times',add:'Add',del:'Delete',name:'New list name',make:'Create',plus:'New list',sure:'Delete this list?',tear:'Tear off the page',again:"Bring back yesterday",isToday:"This is today's page. Tear it off tomorrow ♥",pull:'Pull the page sideways or tap it',color:'Color',notes:['Good morning, have a lovely day','Start small and finish it','Drink enough water today','Call someone you love','Take fifteen quiet minutes','Tidy one little corner','Write down one good thing']}};
 let lang=get('natiga-lang')==='en'?'en':'ar';
 const noon=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate(),12);
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -76,7 +76,7 @@ const time=()=>new Date().toLocaleTimeString(LC[lang],{hour:'numeric',minute:'2-
 
 let top_=get('natiga');top_=top_?noon(new Date(+top_)):null;
 if(!top_||isNaN(top_)||top_>today())top_=add(today(),-1);
-let busy=false;
+let busy=false,side_=-1;
 
 let lists=get('natiga-lists');
 const old=get('natiga-tasks')||{};
@@ -123,12 +123,12 @@ const t=T[lang],isToday=top_>=today(),p=page(top_);
 $('stack').innerHTML='';$('stack').append(page(add(top_,1)),p);
 $('msg').textContent=top_.getTime()===today().getTime()?t.isToday:t.pull;
 let y=null,dy=0;
-p.onpointerdown=e=>{y=e.clientY;dy=0;p.setPointerCapture(e.pointerId)};
-p.onpointermove=e=>{if(y===null)return;dy=Math.max(0,e.clientY-y);p.style.transform=`translateY(${dy}px) rotate(${-dy/25}deg)`};
-p.onpointerup=p.onpointercancel=e=>{if(y===null)return;const tap=Math.abs(e.clientY-y)<6;y=null;if(e.type==='pointerup'&&(tap||dy>80))tear();else p.style.transform=''}}
+p.onpointerdown=e=>{y=e.clientX;dy=0;p.setPointerCapture(e.pointerId)};
+p.onpointermove=e=>{if(y===null)return;dy=e.clientX-y;p.style.transform=`translateX(${dy}px) rotate(${dy/25}deg)`};
+p.onpointerup=p.onpointercancel=e=>{if(y===null)return;const tap=Math.abs(e.clientX-y)<6;y=null;if(e.type==='pointerup'&&(tap||Math.abs(dy)>80)){if(!tap)side_=dy>0?-1:1;tear()}else p.style.transform=''}}
 function tear(){
 if(busy)return;busy=true;
-$('stack').lastChild.classList.add('gone');
+side_=-side_;$('stack').lastChild.classList.add('gone',side_>0?'r':'l');
 setTimeout(()=>{top_=add(top_,1);set('natiga',top_.getTime());busy=false;render()},650)}
 
 function words(){
@@ -270,11 +270,11 @@ six().forEach((t,i)=>{const r=tb.insertRow();r.insertCell().textContent=names()[
 const a=card(L('المنبه','Alarms')),at=el('input',{type:'time'}),am=el('input',{placeholder:L('رسالة (اختياري)','Message (optional)')});a.append(at,' ',am,' ');
 btn(a,L('ضيفي','Add'),()=>{if(at.value){S.alarms.push({t:at.value,msg:am.value.trim()});sv();try{Notification.requestPermission()}catch(e){}drawMore()}},true);
 S.alarms.forEach((x,i)=>{const r=el('p',{textContent:x.t+' '+x.msg+' '});btn(r,'✕',()=>{S.alarms.splice(i,1);sv();drawMore()});a.append(r)})};
-function ring(msg){if($('ring'))return;const o=el('div',{id:'ring'}),c=el('div',{className:'card'});c.append(el('h2',{textContent:'⏰ '+msg}));o.append(c);document.body.append(o);beep();const iv=setInterval(beep,2000),stop=()=>{clearInterval(iv);o.remove()};btn(c,L('إيقاف','Stop'),stop,true);setTimeout(stop,60000);try{new Notification('⏰ '+msg)}catch(e){}}
+function ring(msg,snd=beep){if($('ring'))return;const o=el('div',{id:'ring'}),c=el('div',{className:'card'});c.append(el('h2',{textContent:'⏰ '+msg}));o.append(c);document.body.append(o);snd();const iv=setInterval(snd,snd===beep?2000:4000),stop=()=>{clearInterval(iv);o.remove()};btn(c,L('إيقاف','Stop'),stop,true);setTimeout(stop,60000);try{new Notification('⏰ '+msg)}catch(e){}}
 const fired=new Set();
 setInterval(()=>{const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),id=key()+hm;
 S.alarms.forEach((x,i)=>{if(x.t===hm&&!fired.has(id+i)){fired.add(id+i);ring(x.msg)}});
-six().forEach((t,i)=>{const k=key()+'p'+i;if(S.bell[i]&&n>=t&&n-t<60000&&!fired.has(k)){fired.add(k);ring(names()[i])}})},5000);
+six().forEach((t,i)=>{const k=key()+'p'+i;if(S.bell[i]&&n>=t&&n-t<60000&&!fired.has(k)){fired.add(k);ring(names()[i],bell)}})},5000);
 
 const cv=el('canvas',{width:180,height:180}),x=cv.getContext('2d');
 x.fillStyle='#7d2530';x.fillRect(0,0,180,180);x.fillStyle='#c9a86a';for(let i=8;i<180;i+=22)x.fillRect(i,0,4,180);x.fillStyle='#fbf6ec';x.fillRect(26,30,128,124);x.fillStyle='#7d2530';x.textAlign='center';x.font='bold 78px serif';x.fillText(new Date().getDate(),90,122);x.fillStyle='#c9a86a';for(let i=34;i<150;i+=14)x.fillRect(i,36,6,6);
@@ -308,6 +308,93 @@ function fill(box){const n=new Date(),d=box.ownerDocument;box.textContent='';
 function tick(){wt.textContent='';fill(wb);if(pip)fill(pip.document.body)}
 if('documentPictureInPicture' in window)btn(wc,'📌',async()=>{pip=await documentPictureInPicture.requestWindow({width:260,height:200});const s=pip.document.body.style;s.cssText='margin:0;padding:10px;text-align:center;font-family:serif;background:#fbf6ec';s.color=getComputedStyle(wc).color;pip.document.documentElement.dir=document.documentElement.dir;pip.onpagehide=()=>pip=null;tick()});
 tick();setInterval(tick,1000);
+</script>
+<script>
+document.head.append(el('link',{rel:'stylesheet',href:'https://fonts.googleapis.com/css2?family=Scheherazade+New:wght@400;700&display=swap'}));
+fs.prepend(el('option',{textContent:'Scheherazade New'}));
+if(!S.theme2){S.theme2=1;if(!S.font||S.font==='Amiri')S.font='Scheherazade New';color('#7a4a58');sv()}
+look();
+const petals=(x,y,r,c)=>[0,60,120,180,240,300].map(a=>`<path transform="translate(${x} ${y}) rotate(${a}) scale(${r/100})" d="M0 0C-38-25-34-78 0-100C34-78 38-25 0 0Z" fill="${c}" stroke="#a96f7e" stroke-width="2"/>`).join('')+`<circle cx="${x}" cy="${y}" r="${r/9}" fill="#d9bd8b"/>`;
+const art=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice"><g stroke="#7d6f66" stroke-width="2" fill="none" opacity=".55"><path d="M0 190C90 150 200 110 400 30M30 165L70 90M150 122L175 60M260 88L330 80M0 720C130 700 250 660 400 560M110 700L140 630M250 655L300 690"/></g>${petals(385,270,125,'#e6bcc4')+petals(20,390,62,'#f7e8e4')+petals(350,720,48,'#efd0d3')+petals(105,75,26,'#d9a9b4')+petals(300,80,20,'#d9a9b4')+petals(140,630,22,'#d9a9b4')}<path fill="#2b282b" d="M20 800C5 740 25 705 45 693L40 655L60 670Q72 665 84 670L103 655L99 695C105 715 92 725 85 732C105 750 110 775 105 800Z"/><g fill="#b9cfd4"><circle cx="61" cy="692" r="3"/><circle cx="83" cy="692" r="3"/></g></svg>`;
+const bg=el('div');bg.style.cssText='position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.8;background:center/cover url("data:image/svg+xml,'+encodeURIComponent(art)+'")';document.body.append(bg);
+document.head.append(el('style',{textContent:'html{background:#d5dacd}body{background:transparent}@media (prefers-color-scheme:dark){html{background:#2c352f}}#msg{background:var(--bg);border-radius:8px}#jbtn{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;width:56px;height:56px;border-radius:50%;font-size:1.6rem;padding:0}#journal{position:fixed;inset:0;z-index:18;background:#000a;overflow:auto;padding:40px 16px}#journal .card{max-width:420px;margin:auto}#journal input,#journal textarea{width:100%;margin:4px 0;padding:4px}'}));
+
+let jkey=null,entries=[];
+const b64=a=>{let s='';new Uint8Array(a).forEach(v=>s+=String.fromCharCode(v));return btoa(s)},un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(salt){const iv=crypto.getRandomValues(new Uint8Array(12)),data=await crypto.subtle.encrypt({name:'AES-GCM',iv},jkey,new TextEncoder().encode(JSON.stringify(entries)));const v={salt:salt||get('natiga-journal').salt,iv:b64(iv),data:b64(data)};localStorage.setItem('natiga-journal',JSON.stringify(v))}
+const jb=el('button',{id:'jbtn',type:'button',className:'main',textContent:'📔'});jb.setAttribute('aria-label','Journal');document.body.append(jb);
+function shut(){jkey=null;entries=[];const j=$('journal');if(j)j.remove()}
+function openJ(){
+shut();const o=el('div',{id:'journal'}),c=el('div',{className:'card'});o.append(c);document.body.append(o);
+btn(c,'✕',shut);c.append(el('h2',{textContent:L('دفتري الخاص 🔒','My private journal 🔒')}));
+const saved=get('natiga-journal'),pw=el('input',{type:'password',placeholder:L('كلمة السر','Password')}),err=el('p');
+if(!saved)p(c,L('اختاري كلمة سر (٤ حروف على الأقل). لو نسيتيها مش هتقدري تسترجعي الكتابة.','Choose a password (4+ characters). If you forget it, your notes cannot be recovered.'));
+c.append(pw,err);
+btn(c,saved?L('افتحي','Unlock'):L('اعملي الدفتر','Create'),async()=>{try{
+if(saved){const k=await derive(pw.value,un(saved.salt));const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:un(saved.iv)},k,un(saved.data));if(!o.isConnected)return;jkey=k;entries=JSON.parse(new TextDecoder().decode(d))}
+else{if(pw.value.length<4)return;const salt=crypto.getRandomValues(new Uint8Array(16));jkey=await derive(pw.value,salt);entries=Object.entries(S.diary).filter(e=>e[1]).map(([d,t])=>({d,t}));await seal(b64(salt));S.diary={};sv()}
+write(c)}catch(e){err.textContent=L('كلمة السر غلط','Wrong password')}},true);pw.focus()}
+function write(c){
+c.innerHTML='';btn(c,L('اقفلي 🔒','Lock 🔒'),shut);
+const t=el('textarea',{rows:4,placeholder:L('اكتبي اللي في قلبك...','Write what is on your mind...')});c.append(t);
+btn(c,L('احفظي','Save'),async()=>{if(!t.value.trim()||!jkey)return;entries.push({d:key(),t:t.value.trim()});try{await seal();write(c)}catch(e){entries.pop()}},true);
+[...entries].reverse().forEach(x=>{const r=el('p');r.style.whiteSpace='pre-wrap';r.append(el('small',{textContent:f(new Date(x.d),{day:'numeric',month:'long',year:'numeric'})}),el('br'),x.t,' ');btn(r,'✕',async()=>{if(r.dataset.sure){entries.splice(entries.indexOf(x),1);await seal();write(c)}else{r.dataset.sure=1;r.append(L('دوسي تاني للمسح','Press again to delete'))}});c.append(r)})}
+jb.onclick=openJ;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)shut()});
+const more4=drawMore;
+drawMore=()=>{more4();const n=more.querySelector('textarea');if(n)n.parentNode.remove()};
+words();
+</script>
+<script>
+const sheet=el('div',{hidden:true}),sb=el('button',{type:'button',className:'main',textContent:'🎨'}),sx=el('button',{type:'button',className:'main',textContent:'✕'});
+sheet.style.cssText='position:fixed;inset:0;z-index:17;background:#000a;overflow:auto;padding:24px 16px';
+sb.style.cssText='position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:15;width:56px;height:56px;border-radius:50%;font-size:1.6rem;padding:0';
+sb.setAttribute('aria-label','Theme');$('jbtn').style.cssText='left:auto;right:16px';
+const inner=el('div');inner.style.cssText='max-width:420px;margin:auto';
+const deco=card('🌸',inner),shape=el('select'),bgc=el('input',{type:'color',value:'#d5dacd'});
+[['flowers','🌸 ورد / Flowers'],['♥','♥ قلوب / Hearts'],['★','★ نجوم / Stars'],['🦋','🦋 فراشات / Butterflies'],['🌿','🌿 ورق شجر / Leaves'],['🌙','🌙 هلال / Crescents'],['🐈','🐈 قطط / Cats'],['none','من غير / None']].forEach(([v,n])=>shape.append(el('option',{value:v,textContent:n})));
+const spots=[[60,90,56],[320,70,34],[350,250,72],[40,330,40],[370,480,38],[30,560,60],[330,700,64],[120,740,34],[210,30,28]];
+const space=(()=>{const stars=Array.from({length:70},(_,i)=>`<circle cx="${(i*137)%400}" cy="${(i*211)%800}" r="${1+i%3*.7}" fill="#fff6c8"/>`).join('');
+const eye=(x,y)=>`<circle cx="${x}" cy="${y}" r="6" fill="#222"/><circle cx="${x+2}" cy="${y-2}" r="2" fill="#fff"/>`;
+return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice"><rect width="400" height="800" fill="#141a3a"/>${stars}<circle cx="345" cy="110" r="38" fill="#f2a65a"/><ellipse cx="345" cy="110" rx="62" ry="13" fill="none" stroke="#ffd98e" stroke-width="6"/><circle cx="25" cy="420" r="30" fill="#7fc8a9"/>
+<g transform="translate(55 120) rotate(35)"><path d="M0-55Q28-20 18 35H-18Q-28-20 0-55Z" fill="#eef2f7"/><path d="M-18 10L-36 45L-16 35ZM18 10L36 45L16 35Z" fill="#e5525c"/><circle cy="-12" r="10" fill="#6ec6ff"/><path d="M-12 36L0 70L12 36Z" fill="#ffb52e"/></g>
+<g transform="translate(62 710)"><rect x="-28" y="20" width="56" height="62" rx="22" fill="#eef2f7"/><circle r="40" fill="#eef2f7"/><circle r="31" fill="#f0a65e"/><path d="M-27-14L-23-33L-9-28ZM27-14L23-33L9-28Z" fill="#f0a65e"/>${eye(-12,-3)+eye(12,-3)}<path d="M-7 11Q0 18 7 11" stroke="#222" stroke-width="2" fill="none"/></g>
+<g transform="translate(345 640)"><ellipse cy="28" rx="58" ry="17" fill="#9aa6c9"/><circle r="28" fill="#8ee07a"/><path d="M0-28V-48" stroke="#8ee07a" stroke-width="4"/><circle cy="-50" r="6" fill="#ff7aa8"/>${eye(-10,-5)+eye(10,-5)}<path d="M-9 9Q0 18 9 9" stroke="#222" stroke-width="2" fill="none"/></g></svg>`})();
+function decorate(){const v=S.shape||'flowers';shape.value=v;
+const svg=v==='flowers'?art:v==='space'?space:`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice">${spots.map(([x,y,s],i)=>`<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle" fill="#b9808d">${v==='boys'?['⚽','🚀','🚗','⭐','🎮','✈️'][i%6]:v}</text>`).join('')}</svg>`;
+bg.style.backgroundImage=v==='none'?'none':'url("data:image/svg+xml,'+encodeURIComponent(svg)+'")';
+document.documentElement.style.background=S.bg||'';if(S.bg)bgc.value=S.bg}
+const setBg=c=>{if(c)S.bg=c;else delete S.bg;sv();decorate()};
+shape.onchange=()=>{S.shape=shape.value;sv();decorate()};bgc.oninput=()=>setBg(bgc.value);
+const dots=el('p');['#d5dacd','#f4ede1','#f3dde1','#dbe6f0','#e6ddf0','#f6e7c1','#2c352f','#1f2233'].forEach(c=>{const b=el('button',{type:'button'});b.style.cssText='width:32px;height:32px;padding:0;margin:3px;border-radius:50%;background:'+c;b.setAttribute('aria-label',c);b.onclick=()=>setBg(c);dots.append(b)});
+dots.append(bgc);deco.append(shape,dots);btn(deco,'↺',()=>setBg());
+inner.append(sx,deco,pal,fc);sheet.append(inner);document.body.append(sheet,sb);
+sb.onclick=()=>sheet.hidden=false;sx.onclick=()=>sheet.hidden=true;
+const st2=el('style',{textContent:'#again{background:var(--bg)}main{padding-bottom:80px}'});document.head.append(st2);
+const baseWords2=words;words=()=>{baseWords2();deco.firstChild.textContent=L('الخلفية والزينة','Background & decorations')};
+decorate();words();
+</script>
+<script>
+const lc=card('🌐',inner);lc.append(ls);bar.style.display='none';
+rip=()=>{try{const a=audio(),sr=a.sampleRate,n=Math.floor(sr*.8),b=a.createBuffer(1,n,sr),d=b.getChannelData(0);
+let amp=0,left=0,low=0;
+for(let i=0;i<n;i++){const t=i/n;
+if(left--<=0){left=Math.floor(sr*(.001+Math.random()*.008));amp=Math.random()<.12?1:Math.random()*.5}
+const w=Math.random()*2-1;low+=.25*(w-low);
+const env=Math.min(1,t*12)*(t<.8?.55+.45*t:Math.max(0,(1-t)*5));
+d[i]=((w-low)*.6+low*.4)*amp*env;amp*=.9985}
+const s=a.createBufferSource(),fl=a.createBiquadFilter(),g=a.createGain();s.buffer=b;fl.type='bandpass';fl.frequency.setValueAtTime(1800,a.currentTime);fl.frequency.linearRampToValueAtTime(4200,a.currentTime+.8);fl.Q.value=.6;g.gain.value=1.6;s.connect(fl).connect(g).connect(a.destination);s.start()}catch(e){}};
+function bell(){try{const a=audio(),t=a.currentTime;[0,1.2].forEach(w=>[[523,.3],[1046,.12],[1415,.08],[2090,.04]].forEach(([hz,v])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=hz;g.gain.setValueAtTime(v,t+w);g.gain.exponentialRampToValueAtTime(.001,t+w+2.2);o.connect(g).connect(a.destination);o.start(t+w);o.stop(t+w+2.3)}))}catch(e){}}
+if(!S.bellOn){S.bellOn=1;[0,2,3,4,5].forEach(i=>S.bell[i]=true);sv();drawMore()}
+shape.append(el('option',{value:'boys',textContent:'🚀 ولادي / Boys'}),el('option',{value:'space',textContent:'🪐 فضاء / Space'}));
+btn(deco,'🪐 ثيم الفضاء / Space theme',()=>{S.shape='space';S.bg='#141a3a';sv();color('#3b3f8c');decorate()},true);
+btn(deco,'🚀 ثيم ولادي / Boys theme',()=>{S.shape='boys';S.bg='#cfe3f5';sv();color('#1f4e79');decorate()},true);
+if(!S.plain){S.plain=1;delete S.bg;sv()}
+decorate();
+bg.remove();shape.remove();
+deco.querySelectorAll(':scope > button').forEach(b=>{if(b.textContent!=='↺')b.remove()});
+const baseWords3=words;words=()=>{baseWords3();deco.firstChild.textContent=L('لون الخلفية','Background color')};words();
 </script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body>
